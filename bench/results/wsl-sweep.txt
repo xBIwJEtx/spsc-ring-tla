@@ -1,0 +1,8 @@
+# WSL2, Ryzen 7 6800HS, prod cpu 0, cons cpu 2, ITEMS=10M, REPS=3, M records/s (median)
+# for cap in 64 1024 16384; for batch in 1 32: build/bench_<v> 0 2 tput
+cap=64 batch=1 nopad=37M pad=28M nopad_cached=30M cached=45M cached128=51M
+cap=64 batch=32 nopad=42M pad=29M nopad_cached=35M cached=31M cached128=30M
+cap=1024 batch=1 nopad=35M pad=28M nopad_cached=32M cached=34M cached128=29M
+cap=1024 batch=32 nopad=43M pad=31M nopad_cached=42M cached=28M cached128=30M
+cap=16384 batch=1 nopad=39M pad=29M nopad_cached=32M cached=31M cached128=32M
+cap=16384 batch=32 nopad=42M pad=30M nopad_cached=42M cached=36M cached128=31M

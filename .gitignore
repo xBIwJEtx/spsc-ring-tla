@@ -1,0 +1,5 @@
+build/
+tla/out/states*/
+tla/states/
+tla/*.old
+tla/tools/*.jar

@@ -1,0 +1,405 @@
+TLC2 Version 2.19 of 08 August 2024 (rev: 5a47802)
+Running breadth-first search Model-Checking with fp 86 and seed 704614987277154116 with 1 worker on 16 cores with 3474MB heap and 64MB offheap memory [pid: 36044] (Windows 11 10.0 amd64, Eclipse Adoptium 25.0.5.1 x86_64, MSBDiskFPSet, DiskStateQueue).
+Parsing file C:\Users\Thadd\RingBuffer\tla\RingBuffer.tla
+Parsing file C:\Users\Thadd\AppData\Local\Temp\Naturals.tla
+Parsing file C:\Users\Thadd\AppData\Local\Temp\Sequences.tla
+Parsing file C:\Users\Thadd\AppData\Local\Temp\TLC.tla
+Parsing file C:\Users\Thadd\AppData\Local\Temp\FiniteSets.tla
+Semantic processing of module Naturals
+Semantic processing of module Sequences
+Semantic processing of module FiniteSets
+Semantic processing of module TLC
+Semantic processing of module RingBuffer
+Starting... (2026-12-12 01:02:03)
+Implied-temporal checking--satisfiability problem has 1 branches.
+Computing initial states...
+Finished computing initial states: 1 distinct state generated at 2026-12-12 01:02:03.
+Progress(27) at 2026-12-12 01:02:03: 273 states generated, 142 distinct states found, 0 states left on queue.
+Checking temporal properties for the complete state space with 142 total distinct states at (2026-12-12 01:02:03)
+Error: Temporal properties were violated.
+
+Error: The following behavior constitutes a counter-example:
+
+State 1: <Initial predicate>
+/\ tail = 0
+/\ h = 0
+/\ k = 0
+/\ n = 0
+/\ out = <<>>
+/\ t = 0
+/\ pc = [P |-> "P_loop", C |-> "C_loop"]
+/\ buf = (0 :> 0 @@ 1 :> 0)
+/\ tc = 0
+/\ hc = 0
+/\ unread = (0 :> FALSE @@ 1 :> FALSE)
+/\ head = 0
+
+State 2: <P_loop line 124, col 11 to line 128, col 77 of module RingBuffer>
+/\ tail = 0
+/\ h = 0
+/\ k = 0
+/\ n = 0
+/\ out = <<>>
+/\ t = 0
+/\ pc = [P |-> "P_check", C |-> "C_loop"]
+/\ buf = (0 :> 0 @@ 1 :> 0)
+/\ tc = 0
+/\ hc = 0
+/\ unread = (0 :> FALSE @@ 1 :> FALSE)
+/\ head = 0
+
+State 3: <C_loop line 167, col 11 to line 169, col 77 of module RingBuffer>
+/\ tail = 0
+/\ h = 0
+/\ k = 0
+/\ n = 0
+/\ out = <<>>
+/\ t = 0
+/\ pc = [P |-> "P_check", C |-> "C_check"]
+/\ buf = (0 :> 0 @@ 1 :> 0)
+/\ tc = 0
+/\ hc = 0
+/\ unread = (0 :> FALSE @@ 1 :> FALSE)
+/\ head = 0
+
+State 4: <P_check line 130, col 12 to line 138, col 74 of module RingBuffer>
+/\ tail = 0
+/\ h = 0
+/\ k = 0
+/\ n = 0
+/\ out = <<>>
+/\ t = 0
+/\ pc = [P |-> "P_write", C |-> "C_check"]
+/\ buf = (0 :> 0 @@ 1 :> 0)
+/\ tc = 0
+/\ hc = 0
+/\ unread = (0 :> FALSE @@ 1 :> FALSE)
+/\ head = 0
+
+State 5: <P_write line 140, col 12 to line 150, col 59 of module RingBuffer>
+/\ tail = 0
+/\ h = 0
+/\ k = 0
+/\ n = 0
+/\ out = <<>>
+/\ t = 0
+/\ pc = [P |-> "P_publish", C |-> "C_check"]
+/\ buf = (0 :> 1 @@ 1 :> 0)
+/\ tc = 0
+/\ hc = 0
+/\ unread = (0 :> TRUE @@ 1 :> FALSE)
+/\ head = 0
+
+State 6: <P_publish line 152, col 14 to line 163, col 58 of module RingBuffer>
+/\ tail = 1
+/\ h = 0
+/\ k = 0
+/\ n = 0
+/\ out = <<>>
+/\ t = 1
+/\ pc = [P |-> "P_loop", C |-> "C_check"]
+/\ buf = (0 :> 1 @@ 1 :> 0)
+/\ tc = 0
+/\ hc = 0
+/\ unread = (0 :> TRUE @@ 1 :> FALSE)
+/\ head = 0
+
+State 7: <P_loop line 124, col 11 to line 128, col 77 of module RingBuffer>
+/\ tail = 1
+/\ h = 0
+/\ k = 0
+/\ n = 0
+/\ out = <<>>
+/\ t = 1
+/\ pc = [P |-> "P_check", C |-> "C_check"]
+/\ buf = (0 :> 1 @@ 1 :> 0)
+/\ tc = 0
+/\ hc = 0
+/\ unread = (0 :> TRUE @@ 1 :> FALSE)
+/\ head = 0
+
+State 8: <P_check line 130, col 12 to line 138, col 74 of module RingBuffer>
+/\ tail = 1
+/\ h = 0
+/\ k = 0
+/\ n = 0
+/\ out = <<>>
+/\ t = 1
+/\ pc = [P |-> "P_write", C |-> "C_check"]
+/\ buf = (0 :> 1 @@ 1 :> 0)
+/\ tc = 0
+/\ hc = 0
+/\ unread = (0 :> TRUE @@ 1 :> FALSE)
+/\ head = 0
+
+State 9: <P_write line 140, col 12 to line 150, col 59 of module RingBuffer>
+/\ tail = 1
+/\ h = 0
+/\ k = 0
+/\ n = 0
+/\ out = <<>>
+/\ t = 1
+/\ pc = [P |-> "P_publish", C |-> "C_check"]
+/\ buf = (0 :> 1 @@ 1 :> 2)
+/\ tc = 0
+/\ hc = 0
+/\ unread = (0 :> TRUE @@ 1 :> TRUE)
+/\ head = 0
+
+State 10: <P_publish line 152, col 14 to line 163, col 58 of module RingBuffer>
+/\ tail = 2
+/\ h = 0
+/\ k = 0
+/\ n = 0
+/\ out = <<>>
+/\ t = 2
+/\ pc = [P |-> "P_loop", C |-> "C_check"]
+/\ buf = (0 :> 1 @@ 1 :> 2)
+/\ tc = 0
+/\ hc = 0
+/\ unread = (0 :> TRUE @@ 1 :> TRUE)
+/\ head = 0
+
+State 11: <P_loop line 124, col 11 to line 128, col 77 of module RingBuffer>
+/\ tail = 2
+/\ h = 0
+/\ k = 0
+/\ n = 0
+/\ out = <<>>
+/\ t = 2
+/\ pc = [P |-> "P_check", C |-> "C_check"]
+/\ buf = (0 :> 1 @@ 1 :> 2)
+/\ tc = 0
+/\ hc = 0
+/\ unread = (0 :> TRUE @@ 1 :> TRUE)
+/\ head = 0
+
+State 12: <C_check line 171, col 12 to line 181, col 68 of module RingBuffer>
+/\ tail = 2
+/\ h = 0
+/\ k = 0
+/\ n = 2
+/\ out = <<>>
+/\ t = 2
+/\ pc = [P |-> "P_check", C |-> "C_early"]
+/\ buf = (0 :> 1 @@ 1 :> 2)
+/\ tc = 2
+/\ hc = 0
+/\ unread = (0 :> TRUE @@ 1 :> TRUE)
+/\ head = 0
+
+State 13: <C_early line 183, col 12 to line 189, col 72 of module RingBuffer>
+/\ tail = 2
+/\ h = 0
+/\ k = 0
+/\ n = 2
+/\ out = <<>>
+/\ t = 2
+/\ pc = [P |-> "P_check", C |-> "C_read"]
+/\ buf = (0 :> 1 @@ 1 :> 2)
+/\ tc = 2
+/\ hc = 0
+/\ unread = (0 :> TRUE @@ 1 :> TRUE)
+/\ head = 0
+
+State 14: <C_read line 191, col 11 to line 201, col 61 of module RingBuffer>
+/\ tail = 2
+/\ h = 0
+/\ k = 1
+/\ n = 2
+/\ out = <<1>>
+/\ t = 2
+/\ pc = [P |-> "P_check", C |-> "C_read"]
+/\ buf = (0 :> 1 @@ 1 :> 2)
+/\ tc = 2
+/\ hc = 0
+/\ unread = (0 :> FALSE @@ 1 :> TRUE)
+/\ head = 0
+
+State 15: <C_read line 191, col 11 to line 201, col 61 of module RingBuffer>
+/\ tail = 2
+/\ h = 0
+/\ k = 2
+/\ n = 2
+/\ out = <<1, 2>>
+/\ t = 2
+/\ pc = [P |-> "P_check", C |-> "C_read"]
+/\ buf = (0 :> 1 @@ 1 :> 2)
+/\ tc = 2
+/\ hc = 0
+/\ unread = (0 :> FALSE @@ 1 :> FALSE)
+/\ head = 0
+
+State 16: <C_read line 191, col 11 to line 201, col 61 of module RingBuffer>
+/\ tail = 2
+/\ h = 0
+/\ k = 2
+/\ n = 2
+/\ out = <<1, 2>>
+/\ t = 2
+/\ pc = [P |-> "P_check", C |-> "C_release"]
+/\ buf = (0 :> 1 @@ 1 :> 2)
+/\ tc = 2
+/\ hc = 0
+/\ unread = (0 :> FALSE @@ 1 :> FALSE)
+/\ head = 0
+
+State 17: <C_release line 203, col 14 to line 210, col 71 of module RingBuffer>
+/\ tail = 2
+/\ h = 2
+/\ k = 2
+/\ n = 2
+/\ out = <<1, 2>>
+/\ t = 2
+/\ pc = [P |-> "P_check", C |-> "C_loop"]
+/\ buf = (0 :> 1 @@ 1 :> 2)
+/\ tc = 2
+/\ hc = 0
+/\ unread = (0 :> FALSE @@ 1 :> FALSE)
+/\ head = 2
+
+State 18: <C_loop line 167, col 11 to line 169, col 77 of module RingBuffer>
+/\ tail = 2
+/\ h = 2
+/\ k = 2
+/\ n = 2
+/\ out = <<1, 2>>
+/\ t = 2
+/\ pc = [P |-> "P_check", C |-> "C_check"]
+/\ buf = (0 :> 1 @@ 1 :> 2)
+/\ tc = 2
+/\ hc = 0
+/\ unread = (0 :> FALSE @@ 1 :> FALSE)
+/\ head = 2
+
+State 19: <P_check line 130, col 12 to line 138, col 74 of module RingBuffer>
+/\ tail = 2
+/\ h = 2
+/\ k = 2
+/\ n = 2
+/\ out = <<1, 2>>
+/\ t = 2
+/\ pc = [P |-> "P_write", C |-> "C_check"]
+/\ buf = (0 :> 1 @@ 1 :> 2)
+/\ tc = 2
+/\ hc = 2
+/\ unread = (0 :> FALSE @@ 1 :> FALSE)
+/\ head = 2
+
+State 20: <P_write line 140, col 12 to line 150, col 59 of module RingBuffer>
+/\ tail = 2
+/\ h = 2
+/\ k = 2
+/\ n = 2
+/\ out = <<1, 2>>
+/\ t = 2
+/\ pc = [P |-> "P_publish", C |-> "C_check"]
+/\ buf = (0 :> 3 @@ 1 :> 2)
+/\ tc = 2
+/\ hc = 2
+/\ unread = (0 :> TRUE @@ 1 :> FALSE)
+/\ head = 2
+
+State 21: <P_publish line 152, col 14 to line 163, col 58 of module RingBuffer>
+/\ tail = 3
+/\ h = 2
+/\ k = 2
+/\ n = 2
+/\ out = <<1, 2>>
+/\ t = 3
+/\ pc = [P |-> "P_loop", C |-> "C_check"]
+/\ buf = (0 :> 3 @@ 1 :> 2)
+/\ tc = 2
+/\ hc = 2
+/\ unread = (0 :> TRUE @@ 1 :> FALSE)
+/\ head = 2
+
+State 22: <P_loop line 124, col 11 to line 128, col 77 of module RingBuffer>
+/\ tail = 3
+/\ h = 2
+/\ k = 2
+/\ n = 2
+/\ out = <<1, 2>>
+/\ t = 3
+/\ pc = [P |-> "Done", C |-> "C_check"]
+/\ buf = (0 :> 3 @@ 1 :> 2)
+/\ tc = 2
+/\ hc = 2
+/\ unread = (0 :> TRUE @@ 1 :> FALSE)
+/\ head = 2
+
+State 23: <C_check line 171, col 12 to line 181, col 68 of module RingBuffer>
+/\ tail = 3
+/\ h = 2
+/\ k = 0
+/\ n = 0
+/\ out = <<1, 2>>
+/\ t = 3
+/\ pc = [P |-> "Done", C |-> "C_early"]
+/\ buf = (0 :> 3 @@ 1 :> 2)
+/\ tc = 3
+/\ hc = 2
+/\ unread = (0 :> TRUE @@ 1 :> FALSE)
+/\ head = 2
+
+State 24: <C_early line 183, col 12 to line 189, col 72 of module RingBuffer>
+/\ tail = 3
+/\ h = 2
+/\ k = 0
+/\ n = 0
+/\ out = <<1, 2>>
+/\ t = 3
+/\ pc = [P |-> "Done", C |-> "C_read"]
+/\ buf = (0 :> 3 @@ 1 :> 2)
+/\ tc = 3
+/\ hc = 2
+/\ unread = (0 :> TRUE @@ 1 :> FALSE)
+/\ head = 2
+
+State 25: <C_read line 191, col 11 to line 201, col 61 of module RingBuffer>
+/\ tail = 3
+/\ h = 2
+/\ k = 0
+/\ n = 0
+/\ out = <<1, 2>>
+/\ t = 3
+/\ pc = [P |-> "Done", C |-> "C_release"]
+/\ buf = (0 :> 3 @@ 1 :> 2)
+/\ tc = 3
+/\ hc = 2
+/\ unread = (0 :> TRUE @@ 1 :> FALSE)
+/\ head = 2
+
+State 26: <C_release line 203, col 14 to line 210, col 71 of module RingBuffer>
+/\ tail = 3
+/\ h = 2
+/\ k = 0
+/\ n = 0
+/\ out = <<1, 2>>
+/\ t = 3
+/\ pc = [P |-> "Done", C |-> "C_loop"]
+/\ buf = (0 :> 3 @@ 1 :> 2)
+/\ tc = 3
+/\ hc = 2
+/\ unread = (0 :> TRUE @@ 1 :> FALSE)
+/\ head = 2
+
+State 27: <C_loop line 167, col 11 to line 169, col 77 of module RingBuffer>
+/\ tail = 3
+/\ h = 2
+/\ k = 0
+/\ n = 0
+/\ out = <<1, 2>>
+/\ t = 3
+/\ pc = [P |-> "Done", C |-> "C_check"]
+/\ buf = (0 :> 3 @@ 1 :> 2)
+/\ tc = 3
+/\ hc = 2
+/\ unread = (0 :> TRUE @@ 1 :> FALSE)
+/\ head = 2
+
+Back to state 23: <C_check line 171, col 12 to line 181, col 68 of module RingBuffer>
+
+Finished checking temporal properties in 00s at 2026-12-12 01:02:03
+273 states generated, 142 distinct states found, 0 states left on queue.
+Finished in 00s at (2026-12-12 01:02:03)

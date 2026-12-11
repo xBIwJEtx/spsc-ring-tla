@@ -1,0 +1,128 @@
+TLC2 Version 2.19 of 08 August 2024 (rev: 5a47802)
+Running breadth-first search Model-Checking with fp 34 and seed -7807243175954959538 with 1 worker on 16 cores with 3474MB heap and 64MB offheap memory [pid: 33468] (Windows 11 10.0 amd64, Eclipse Adoptium 25.0.5.1 x86_64, MSBDiskFPSet, DiskStateQueue).
+Parsing file C:\Users\Thadd\RingBuffer\tla\RingBuffer.tla
+Parsing file C:\Users\Thadd\AppData\Local\Temp\Naturals.tla
+Parsing file C:\Users\Thadd\AppData\Local\Temp\Sequences.tla
+Parsing file C:\Users\Thadd\AppData\Local\Temp\TLC.tla
+Parsing file C:\Users\Thadd\AppData\Local\Temp\FiniteSets.tla
+Semantic processing of module Naturals
+Semantic processing of module Sequences
+Semantic processing of module FiniteSets
+Semantic processing of module TLC
+Semantic processing of module RingBuffer
+Starting... (2026-12-12 01:02:01)
+Implied-temporal checking--satisfiability problem has 1 branches.
+Computing initial states...
+Finished computing initial states: 1 distinct state generated at 2026-12-12 01:02:01.
+Error: The first argument of Assert evaluated to FALSE; the second argument was:
+"Failure of assertion at line 89, column 13."
+Error: The behavior up to this point is:
+State 1: <Initial predicate>
+/\ tail = 0
+/\ h = 0
+/\ k = 0
+/\ n = 0
+/\ out = <<>>
+/\ t = 0
+/\ pc = [P |-> "P_loop", C |-> "C_loop"]
+/\ buf = (0 :> 0 @@ 1 :> 0)
+/\ tc = 0
+/\ hc = 0
+/\ unread = (0 :> FALSE @@ 1 :> FALSE)
+/\ head = 0
+
+State 2: <P_loop line 124, col 11 to line 128, col 77 of module RingBuffer>
+/\ tail = 0
+/\ h = 0
+/\ k = 0
+/\ n = 0
+/\ out = <<>>
+/\ t = 0
+/\ pc = [P |-> "P_check", C |-> "C_loop"]
+/\ buf = (0 :> 0 @@ 1 :> 0)
+/\ tc = 0
+/\ hc = 0
+/\ unread = (0 :> FALSE @@ 1 :> FALSE)
+/\ head = 0
+
+State 3: <P_check line 130, col 12 to line 138, col 74 of module RingBuffer>
+/\ tail = 0
+/\ h = 0
+/\ k = 0
+/\ n = 0
+/\ out = <<>>
+/\ t = 0
+/\ pc = [P |-> "P_write", C |-> "C_loop"]
+/\ buf = (0 :> 0 @@ 1 :> 0)
+/\ tc = 0
+/\ hc = 0
+/\ unread = (0 :> FALSE @@ 1 :> FALSE)
+/\ head = 0
+
+State 4: <P_write line 140, col 12 to line 150, col 59 of module RingBuffer>
+/\ tail = 1
+/\ h = 0
+/\ k = 0
+/\ n = 0
+/\ out = <<>>
+/\ t = 0
+/\ pc = [P |-> "P_publish", C |-> "C_loop"]
+/\ buf = (0 :> 0 @@ 1 :> 0)
+/\ tc = 0
+/\ hc = 0
+/\ unread = (0 :> FALSE @@ 1 :> FALSE)
+/\ head = 0
+
+State 5: <C_loop line 167, col 11 to line 169, col 77 of module RingBuffer>
+/\ tail = 1
+/\ h = 0
+/\ k = 0
+/\ n = 0
+/\ out = <<>>
+/\ t = 0
+/\ pc = [P |-> "P_publish", C |-> "C_check"]
+/\ buf = (0 :> 0 @@ 1 :> 0)
+/\ tc = 0
+/\ hc = 0
+/\ unread = (0 :> FALSE @@ 1 :> FALSE)
+/\ head = 0
+
+State 6: <C_check line 171, col 12 to line 181, col 68 of module RingBuffer>
+/\ tail = 1
+/\ h = 0
+/\ k = 0
+/\ n = 1
+/\ out = <<>>
+/\ t = 0
+/\ pc = [P |-> "P_publish", C |-> "C_early"]
+/\ buf = (0 :> 0 @@ 1 :> 0)
+/\ tc = 1
+/\ hc = 0
+/\ unread = (0 :> FALSE @@ 1 :> FALSE)
+/\ head = 0
+
+State 7: <C_early line 183, col 12 to line 189, col 72 of module RingBuffer>
+/\ tail = 1
+/\ h = 0
+/\ k = 0
+/\ n = 1
+/\ out = <<>>
+/\ t = 0
+/\ pc = [P |-> "P_publish", C |-> "C_read"]
+/\ buf = (0 :> 0 @@ 1 :> 0)
+/\ tc = 1
+/\ hc = 0
+/\ unread = (0 :> FALSE @@ 1 :> FALSE)
+/\ head = 0
+
+Error: The error occurred when TLC was evaluating the nested
+expressions at the following positions:
+0. Line 191, column 11 to line 201, column 61 in RingBuffer
+1. Line 191, column 14 to line 191, column 31 in RingBuffer
+2. Line 192, column 14 to line 200, column 54 in RingBuffer
+3. Line 193, column 22 to line 198, column 59 in RingBuffer
+4. Line 193, column 25 to line 194, column 77 in RingBuffer
+
+
+50 states generated, 32 distinct states found, 7 states left on queue.
+Finished in 00s at (2026-12-12 01:02:01)

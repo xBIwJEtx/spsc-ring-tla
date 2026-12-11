@@ -1,8 +1,8 @@
 # Project 1: Lock-free SPSC ring buffer (C + TLA+ + Go)
 
-Ring buffer แบบ single-producer / single-consumer ที่ไม่ใช้ lock อยู่ใน shared memory
-มี C collector เป็น producer และ Go exporter เป็น consumer อยู่คนละ process
-algorithm ถูก model-check ด้วย TLA+/PlusCal และวัดผลเทียบกับ mutex queue
+A lock-free single-producer / single-consumer ring buffer in shared memory.
+A C collector (producer) and a Go exporter (consumer) run as separate processes.
+The algorithm is model-checked with TLA+/PlusCal and benchmarked against a mutex queue.
 
 ```
  ┌──────────────────┐   POSIX shm "/rb_demo"    ┌─────────────────────────┐
@@ -12,103 +12,109 @@ algorithm ถูก model-check ด้วย TLA+/PlusCal และวัดผ�
  │ synth / procstat │                           │ GET /metrics            │
  └──────────────────┘                           └─────────────────────────┘
           ▲                                                  ▲
-          └──────────── c/rb.c (โค้ดชุดเดียว) ─────────────────┘
+          └──────────── c/rb.c (single implementation) ──────┘
                           ▲
-                tla/RingBuffer.tla (model ของ rb.c)
+                tla/RingBuffer.tla (model of rb.c)
 ```
 
-**โค้ดที่ verify = โค้ดที่ใช้จริง**: algorithm มีที่เดียวคือ [c/rb.c](c/rb.c)
-collector, test, benchmark และ Go exporter คอมไพล์ไฟล์นี้ทั้งหมด
-(Go ดึงเข้ามาผ่าน [exporter/rb_cgo.c](exporter/rb_cgo.c) ที่ `#include "../c/rb.c"`)
-ฝั่ง Go ไม่มี algorithm ซ้ำ และ pop ทีละ batch 256 records เพื่อเกลี่ย overhead ของ cgo call
+**The verified code is the code that runs.** The algorithm lives in one place, [c/rb.c](c/rb.c).
+The collector, tests, benchmark and Go exporter all compile that file
+(Go pulls it in through [exporter/rb_cgo.c](exporter/rb_cgo.c), which does `#include "../c/rb.c"`).
+There is no second copy of the algorithm in Go. The exporter pops 256 records per call
+to amortize cgo call overhead.
 
-## โครงสร้าง
+## Layout
 
-| Path | คืออะไร |
+| Path | What it is |
 |---|---|
-| `c/rb.h`, `c/rb.c` | ring buffer + สร้าง/attach shared memory |
-| `c/collector.c` | producer process: synthetic events หรือ `/proc/stat` |
-| `c/test_rb.c` | unit test, stress test 2 threads, test 2 processes ผ่าน shm |
+| `c/rb.h`, `c/rb.c` | ring buffer + create/attach shared memory |
+| `c/collector.c` | producer process: synthetic events or `/proc/stat` |
+| `c/test_rb.c` | unit tests, 2-thread stress test, 2-process shm test |
 | `exporter/` | Go consumer process (cgo) + `/metrics` |
 | `tla/RingBuffer.tla` | PlusCal spec + translation |
-| `tla/check.sh` | รัน TLC ทั้งตัวจริงและตัวที่ใส่บั๊ก |
-| `tla/out/*.txt` | output ของ TLC รวม counterexample เต็ม ๆ |
+| `tla/check.sh` | runs TLC on the real algorithm and on each injected bug |
+| `tla/out/*.txt` | TLC output, including full counterexamples |
 | `bench/bench.c`, `bench/run.sh` | benchmark |
-| `bench/results/` | ผล benchmark (CSV) |
+| `bench/results/` | benchmark results (CSV) |
 
-## Build และรัน (Linux / WSL)
+## Build and run (Linux / WSL)
 
-ต้องมี `gcc`, `make`, Go ≥ 1.21, Java 11+ (สำหรับ TLC)
-และ `tla/tools/tla2tools.jar` (โหลดจาก https://github.com/tlaplus/tlaplus/releases)
+Requires `gcc`, `make`, Go ≥ 1.21, Java 11+ (for TLC),
+and `tla/tools/tla2tools.jar` (from https://github.com/tlaplus/tlaplus/releases).
 
 ```bash
-make test        # unit + stress 20M items + 2-process shm test
-make tsan        # stress test ภายใต้ ThreadSanitizer
+make test        # unit + 20M-item stress + 2-process shm test
+make tsan        # stress test under ThreadSanitizer
 make all         # collector, exporter, benchmark binaries
-make tla         # PlusCal -> TLA+, แล้ว TLC ทุก variant (ใน WSL ที่มี Java แค่ฝั่ง Windows: make tla JAVA=java.exe)
-make bench       # benchmark ทั้งชุด, CSV ออก stdout
+make tla         # PlusCal -> TLA+, then TLC on every variant (WSL with Java only on Windows: make tla JAVA=java.exe)
+make bench       # full benchmark suite, CSV on stdout
 ```
 
-Demo end-to-end:
+End-to-end demo:
 
 ```bash
 build/collector /rb_demo synth 2000000 &    # 2M records/s
 build/exporter -shm /rb_demo -listen :9101 &
 curl -s localhost:9101/metrics
-# หรือเก็บจาก /proc/stat 10 ครั้งต่อวินาที:
+# or sample /proc/stat 10 times per second:
 build/collector /rb_demo procstat 10
 ```
 
-`rb_records_reordered_total` ต้องเป็น 0 เสมอ (FIFO)
-ส่วน `rb_records_dropped_total` นับจากช่องว่างของ `seq` เพราะ collector จะ drop ทันทีเมื่อ ring เต็ม
-(telemetry ไม่ควร block producer)
+`rb_records_reordered_total` must always be 0 (FIFO).
+`rb_records_dropped_total` is counted from gaps in `seq`: the collector drops a record
+immediately when the ring is full (telemetry should never block the producer).
 
 ## Design
 
-- **SPSC เท่านั้น**: `tail` มีคนเขียนคนเดียวคือ producer, `head` มีคนเขียนคนเดียวคือ consumer
-  เลยไม่ต้องใช้ CAS ใช้แค่ load/store ธรรมดาแบบ atomic
-- **capacity เป็นยกกำลังสอง**: slot = `index & mask` ไม่ต้องหาร
-- **head/tail เป็น `uint64_t` ที่นับขึ้นอย่างเดียว** ไม่ wrap ที่ cap:
-  `tail - head` คือจำนวนของใน ring เสมอ (ถึงจะ overflow ที่ 2^64 ก็ยังถูก เพราะเป็น unsigned arithmetic, มี test `test_u64_wrap`)
-  และแยก "เต็ม" กับ "ว่าง" ได้โดยไม่ต้องเสีย slot ไป 1 ช่อง
-- **record ขนาดคงที่ 64 byte** = 1 cache line (`seq`, `ts_ns`, `v[6]`)
-- **memory ordering** (C11 `<stdatomic.h>`):
+- **SPSC only.** `tail` has exactly one writer (the producer) and `head` has exactly one writer
+  (the consumer), so no CAS is needed, only plain atomic loads and stores.
+- **Power-of-two capacity.** slot = `index & mask`, no division.
+- **head/tail are monotonically increasing `uint64_t` counters** that never wrap at cap.
+  `tail - head` is always the number of items in the ring (still correct across 2^64 overflow
+  thanks to unsigned arithmetic, covered by `test_u64_wrap`), and "full" vs "empty" is
+  distinguishable without sacrificing a slot.
+- **Fixed-size 64-byte records** = one cache line (`seq`, `ts_ns`, `v[6]`).
+- **Memory ordering** (C11 `<stdatomic.h>`):
 
-  | ฝั่ง | ลำดับ | ทำให้ |
+  | Side | Order | Guarantees |
   |---|---|---|
-  | producer | เขียน slot → `store(tail, release)` | |
-  | consumer | `load(tail, acquire)` → อ่าน slot | ไม่อ่าน slot ที่ยังเขียนไม่เสร็จ |
-  | consumer | อ่าน slot → `store(head, release)` | |
-  | producer | `load(head, acquire)` → เขียน slot | ไม่เขียนทับ slot ที่ consumer ยังอ่านไม่เสร็จ |
+  | producer | write slot → `store(tail, release)` | |
+  | consumer | `load(tail, acquire)` → read slot | never reads a slot before it is fully written |
+  | consumer | read slot → `store(head, release)` | |
+  | producer | `load(head, acquire)` → write slot | never overwrites a slot the consumer is still reading |
 
-  index ของตัวเองอ่านแบบ `relaxed` ได้ เพราะไม่มีใครอื่นเขียน
-- **cached index**: producer จำ `head_cache` ไว้ และจะอ่าน `head` ตัวจริงก็ต่อเมื่อ cache บอกว่าเต็ม
-  consumer ก็จำ `tail_cache` แบบเดียวกัน ค่าที่ cache ไว้อาจเก่า แต่ counter นับขึ้นอย่างเดียว
-  ค่าเก่าจึง ≤ ค่าจริงเสมอ ผลคือมองว่า ring เต็มกว่า/ว่างกว่าความจริง ซึ่งเป็นฝั่งที่ปลอดภัย
-- **layout**: `tail`, `head_cache`, `head`, `tail_cache` แยกคนละ cache line ด้วย `_Alignas(64)` (`RB_PAD=64`, ค่า default)
-- **shared memory**: collector `shm_open` + `mmap` แล้ว `rb_init` เขียน `magic` เป็นอย่างสุดท้ายด้วย release
-  exporter ตรวจ `magic` (ซึ่ง encode layout flags ไว้ด้วย), cap เป็นยกกำลังสอง และขนาดไฟล์ตรงกับ cap
-  ก่อนจะเชื่อค่าใน header เพราะเป็นข้อมูลที่มาจาก process อื่น
+  Each side reads its own index with `relaxed`, since nobody else writes it.
+- **Cached index.** The producer keeps `head_cache` and only re-reads the real `head` when the
+  cache says the ring is full; the consumer keeps `tail_cache` the same way. A cached value may
+  be stale, but the counters only increase, so a stale value is always ≤ the real one. The
+  effect is to see the ring as fuller/emptier than it really is, which is the safe direction.
+- **Layout.** `tail`, `head_cache`, `head`, `tail_cache` each sit on their own cache line via
+  `_Alignas(64)` (`RB_PAD=64`, the default).
+- **Shared memory.** The collector does `shm_open` + `mmap`, then `rb_init` writes `magic` last
+  with a release store. Before trusting the header, the exporter checks `magic` (which also
+  encodes the layout flags), that cap is a power of two, and that the file size matches cap,
+  because the data comes from another process.
 
 ## TLA+ / PlusCal
 
-Spec: [tla/RingBuffer.tla](tla/RingBuffer.tla) เป็น model ของ `rb.c` ตัว production (`RB_CACHE=1`)
-หนึ่ง step = การแตะ shared state หนึ่งครั้งเหมือนในโค้ด C:
+The spec [tla/RingBuffer.tla](tla/RingBuffer.tla) models the production `rb.c` (`RB_CACHE=1`).
+One step = one access to shared state, as in the C code:
 
-- Producer: `P_check` (อ่าน `head` ถ้า cache บอกว่าเต็ม) → `P_write` (เขียน slot) → `P_publish` (store `tail`)
-- Consumer: `C_check` (อ่าน `tail` ถ้า cache บอกว่าว่าง) → `C_read` (อ่านทีละ slot สูงสุด B ช่อง) → `C_release` (store `head`)
+- Producer: `P_check` (read `head` if the cache says full) → `P_write` (write slot) → `P_publish` (store `tail`)
+- Consumer: `C_check` (read `tail` if the cache says empty) → `C_read` (read up to B slots, one per step) → `C_release` (store `head`)
 
-Ghost variables สำหรับเช็ก: `unread[s]` (slot นี้มีของที่ยังไม่ถูกอ่าน) และ `out` (ลำดับของที่ consumer ได้รับ)
+Ghost variables used for checking: `unread[s]` (slot holds an item not yet read) and `out`
+(the sequence of items the consumer received).
 
-| Property | เขียนเป็น |
+| Property | Expressed as |
 |---|---|
 | `0 ≤ tail − head ≤ N` | invariant `Bounded` |
-| ไม่อ่าน slot ที่ยังไม่ถูกเขียน | `assert unread[Slot(h+k)]` ใน `C_read` |
-| ไม่เขียนทับ slot ที่ยังไม่ถูกอ่าน | `assert ~unread[Slot(t)]` ใน `P_write` |
+| never read a slot that has not been written | `assert unread[Slot(h+k)]` in `C_read` |
+| never overwrite a slot that has not been read | `assert ~unread[Slot(t)]` in `P_write` |
 | FIFO | invariant `FIFO == \A j: out[j] = j` |
-| Liveness: producer หยุดแล้ว consumer อ่านจนหมด | `Drains == (pc["P"] = "Done") ~> (head = tail /\ Len(out) = K)` ใช้ `fair process` (weak fairness) |
+| Liveness: once the producer stops, the consumer drains everything | `Drains == (pc["P"] = "Done") ~> (head = tail /\ Len(out) = K)` with `fair process` (weak fairness) |
 
-### ผล TLC
+### TLC results
 
 ```
 none_small             N=2 K=6 B=2  expect=pass got=pass 840 distinct states found
@@ -120,106 +126,115 @@ wait_full_batch        N=2 K=3 B=2  expect=fail got=fail 142 distinct states fou
 ALL AS EXPECTED
 ```
 
-`check.sh` ใช้ `-workers 1` ให้ BFS deterministic: รันกี่ครั้งก็ได้ counterexample เดิม (ที่สั้นที่สุด)
+`check.sh` uses `-workers 1` so the BFS is deterministic: every run gives the same (shortest) counterexample.
 
-### บั๊กที่ใส่เองและ counterexample ที่ TLC เจอ
+### Injected bugs and the counterexamples TLC found
 
-ใส่บั๊กได้ด้วย constant `Bug` โดยไม่ต้อง copy spec trace เต็มอยู่ใน `tla/out/<ชื่อ>.txt`
-ข้างล่างย่อให้เหลือเฉพาะตัวแปรที่เปลี่ยน (N=2) เลข state ตรงกับในไฟล์ `n →` หมายถึง step ที่ทำต่อจาก state n แล้ว assert พัง
+Bugs are switched on with the `Bug` constant, without copying the spec. Full traces are in
+`tla/out/<name>.txt`. Below they are trimmed to the variables that change (N=2). State numbers
+match the files; `n →` means the step taken from state n is the one whose assert fails.
 
-**1. `no_full_check`: ลบการเช็กว่า buffer เต็ม**
-TLC หาเจอใน 11 states:
+**1. `no_full_check`: remove the full check**
+TLC finds it in 11 states:
 
-| state | action | ผล |
+| state | action | result |
 |---|---|---|
-| 4–5 | P เขียน slot 0 แล้ว publish | `tail=1`, `unread=[T,F]` |
-| 8–9 | P เขียน slot 1 แล้ว publish | `tail=2`, `unread=[T,T]` — ring เต็ม, consumer ยังไม่ได้ทำอะไรเลย (`head=0`) |
-| 11 → | P ไม่เช็กว่าเต็ม ไปทำ `P_write` ของ item 3 → slot `2 % 2 = 0` | **Assertion failed (line 56)**: เขียนทับ slot 0 ที่ยังไม่ถูกอ่าน |
+| 4–5 | P writes slot 0, then publishes | `tail=1`, `unread=[T,F]` |
+| 8–9 | P writes slot 1, then publishes | `tail=2`, `unread=[T,T]`: ring is full and the consumer has not taken a single step (`head=0`) |
+| 11 → | P skips the full check and runs `P_write` for item 3 → slot `2 % 2 = 0` | **Assertion failed (line 56)**: overwrites slot 0 before it was read |
 
-consumer แค่ช้าไป (ยังไม่ได้รัน step ไหนเลย) ก็พอแล้วที่จะทำให้ข้อมูลหาย
-ถ้าเอา assert ออก invariant `Bounded` (`tail − head = 3 > N`) ก็จะจับได้ใน step ถัดไป
+A consumer that is merely slow (has not run at all yet) is enough to lose data.
+Without the assert, invariant `Bounded` (`tail − head = 3 > N`) would catch it one step later.
 
-**2. `publish_before_write`: store `tail` ก่อนเขียน slot** (เท่ากับการสลับลำดับ ซึ่ง release store ป้องกันไว้)
+**2. `publish_before_write`: store `tail` before writing the slot** (the reordering that the release store prevents)
 
-| state | action | ผล |
+| state | action | result |
 |---|---|---|
-| 4 | P store `tail=1` แต่ยังไม่เขียน slot 0 | `buf=[0,0]`, `unread=[F,F]` |
-| 6 | C อ่าน `tail=1` เห็นว่ามีของ 1 ชิ้น | `tc=1`, `n=1` |
-| 7 → | C ทำ `C_read` อ่าน slot 0 | **Assertion failed (line 89)**: อ่าน slot ที่ยังไม่ถูกเขียน (ได้ค่าขยะ `0`) |
+| 4 | P stores `tail=1` but has not written slot 0 yet | `buf=[0,0]`, `unread=[F,F]` |
+| 6 | C reads `tail=1` and sees one item | `tc=1`, `n=1` |
+| 7 → | C runs `C_read` on slot 0 | **Assertion failed (line 89)**: reads a slot that was never written (garbage value `0`) |
 
-**3. `head_before_read`: consumer store `head` ก่อนอ่าน slot จริง**
+**3. `head_before_read`: consumer stores `head` before actually reading the slots**
 
-| state | action | ผล |
+| state | action | result |
 |---|---|---|
-| 4–12 | P ใส่ 2 ชิ้นจน ring เต็ม, แล้ว C อ่าน `tail=2` | `unread=[T,T]`, `n=2` |
-| 13 | C store `head=2` ก่อน (ยังไม่ได้อ่านอะไร) | `head=2`, `out=<<>>` |
-| 14 | P cache บอกว่าเต็ม จึงอ่าน `head` ใหม่ได้ 2 เลยคิดว่าว่าง | `hc=2` |
-| 14 → | P ทำ `P_write` เขียน slot 0 | **Assertion failed (line 56)**: เขียนทับของที่ C ยังอ่านไม่ถึง |
+| 4–12 | P fills the ring with 2 items, then C reads `tail=2` | `unread=[T,T]`, `n=2` |
+| 13 | C stores `head=2` first (has read nothing yet) | `head=2`, `out=<<>>` |
+| 14 | P's cache says full, so it re-reads `head`, gets 2, and concludes the ring is empty | `hc=2` |
+| 14 → | P runs `P_write` on slot 0 | **Assertion failed (line 56)**: overwrites data C has not reached yet |
 
-บั๊กนี้หาด้วย test ยาก เพราะต้องให้ producer เข้ามาแทรกตรงช่วงแคบ ๆ ระหว่าง store head กับ copy
+This bug is hard to hit with tests: the producer has to land in the narrow window between the
+head store and the copy.
 
-**4. `wait_full_batch`: consumer ยอม pop ก็ต่อเมื่อได้ครบ batch B** (safety ผ่านหมด แต่ liveness พัง)
-K=3, B=2: C ได้ item 1–2 ไปแล้ว พอ producer เป็น `Done` (`tail=3`, `head=2`) ก็เหลือ 1 ชิ้นซึ่งไม่ครบ B
-TLC ตอบ `Temporal properties were violated` แล้วให้ lasso เป็น state 23 → 27 → **Back to state 23**:
-consumer วน `C_check → C_early → C_read → C_release` ไปเรื่อย ๆ ด้วย `n=0` แต่ `head=2 ≠ tail=3` ตลอดไป
-นี่คือเหตุผลที่ต้องใส่ weak fairness: ถ้าไม่มี fairness TLC จะเจอ counterexample ที่ "consumer ไม่ทำอะไรเลย"
-ซึ่งไม่ได้บอกอะไรเกี่ยวกับ algorithm
+**4. `wait_full_batch`: consumer only pops when a full batch of B is available** (all safety holds, liveness breaks)
+K=3, B=2: C has taken items 1–2. Once the producer is `Done` (`tail=3`, `head=2`), one item is
+left, which is less than B. TLC reports `Temporal properties were violated` with the lasso
+state 23 → 27 → **Back to state 23**: the consumer loops `C_check → C_early → C_read → C_release`
+forever with `n=0`, while `head=2 ≠ tail=3` stays true.
+This is why weak fairness is needed: without it TLC finds the trivial counterexample where the
+consumer simply never runs, which says nothing about the algorithm.
 
-### ข้อจำกัดของ model
+### Model limitations
 
-- TLC เช็กแบบ interleaving ที่เป็น **sequentially consistent** แต่ไม่ได้เช็ก C11 memory model
-  ส่วนที่เชื่อม model กับ C คือคู่ release/acquire ในตาราง memory ordering ข้างบน
-  ซึ่งให้ happens-before ตรงกับลำดับ step ที่ model ใช้ (บั๊ก 2 กับ 3 คือสิ่งที่เกิดเมื่อลำดับนั้นหายไป)
-  ฝั่ง C ใช้ ThreadSanitizer (`make tsan`) กับ stress test ช่วยเช็กเพิ่ม
-- model ใช้ N, K, B ขนาดเล็ก (small-scope hypothesis) และไม่ได้ model การ overflow ของ `uint64_t`
-  (มี unit test `test_u64_wrap` แทน)
+- TLC explores **sequentially consistent** interleavings; it does not check the C11 memory model.
+  The bridge between model and C is the release/acquire pairs in the memory-ordering table above,
+  which give exactly the happens-before ordering the model's step order assumes (bugs 2 and 3 show
+  what happens when that order is lost). On the C side, ThreadSanitizer (`make tsan`) and the
+  stress tests provide extra checking.
+- The model uses small N, K, B (small-scope hypothesis) and does not model `uint64_t` overflow
+  (covered by the `test_u64_wrap` unit test instead).
 
 ## Benchmark
 
-`bench/bench.c` ไฟล์เดียว คอมไพล์เป็น 6 binary โดยสลับ `-DRB_PAD=0|64|128` และ `-DRB_CACHE=0|1` ของ `rb.c` ตัวเดียวกัน:
+`bench/bench.c` is a single file compiled into 6 binaries by switching `-DRB_PAD=0|64|128` and
+`-DRB_CACHE=0|1` on the same `rb.c`:
 
 | variant | layout | cached index |
 |---|---|---|
-| `mutex` | ring เดียวกัน แต่ทุก push/pop อยู่ใต้ `pthread_mutex` (baseline) | – |
-| `nopad` | `tail`/`head`/cache อยู่ cache line เดียวกัน | ไม่ |
-| `pad` | แยก line ด้วย `alignas(64)` | ไม่ |
-| `nopad_cached` | line เดียวกัน | ใช่ |
-| `cached` | แยก line ด้วย `alignas(64)` (= production `rb.c`) | ใช่ |
-| `cached128` | แยกทีละ 128 byte (กัน adjacent-line prefetcher ที่ดึง line เป็นคู่) | ใช่ |
+| `mutex` | same ring, every push/pop under a `pthread_mutex` (baseline) | – |
+| `nopad` | `tail`/`head`/caches on one cache line | no |
+| `pad` | separate lines via `alignas(64)` | no |
+| `nopad_cached` | one line | yes |
+| `cached` | separate lines via `alignas(64)` (= production `rb.c`) | yes |
+| `cached128` | 128-byte separation (defeats the adjacent-line prefetcher, which fetches lines in pairs) | yes |
 
-- **throughput**: producer push เร็วที่สุดที่ทำได้ 20M records, consumer `pop_batch(32)`, ใช้ median จาก 5 รอบ
-- **latency**: producer ส่ง 1 record ทุก 2 µs (ring เกือบว่าง จึงวัด handoff latency ไม่ใช่ queueing delay)
-  latency = `clock_gettime(MONOTONIC)` ตอน pop ลบ timestamp ตอน push, รายงาน p50/p99/p99.9 จาก 1M samples
-- consumer เช็ก `seq` ทุก record ด้วย benchmark จึงเป็น FIFO test ไปในตัว
-- **placement** ที่ `run.sh` หาเองจาก `/sys`:
-  `same_cpu` (ทั้งคู่ CPU เดียวกัน), `smt_sibling` (core เดียวกันคนละ hyperthread),
-  `cross_core` (คนละ core, L3 เดียวกัน), `cross_ccx` (คนละ L3 ถ้าเครื่องมี), `unpinned`
-- ตอนรอ ใช้ `pause` แล้ว `sched_yield()` ทุก 1024 รอบ เพื่อให้ `same_cpu` ไม่ค้างทั้ง time slice
+- **Throughput:** the producer pushes 20M records as fast as it can, the consumer uses `pop_batch(32)`, median of 5 runs.
+- **Latency:** the producer sends one record every 2 µs (the ring is nearly empty, so this measures
+  handoff latency, not queueing delay). Latency = `clock_gettime(MONOTONIC)` at pop minus the
+  timestamp taken at push; p50/p99/p99.9 over 1M samples.
+- The consumer checks `seq` on every record, so the benchmark doubles as a FIFO test.
+- **Placements** that `run.sh` discovers from `/sys`:
+  `same_cpu` (both on one CPU), `smt_sibling` (same core, other hyperthread),
+  `cross_core` (different core, shared L3), `cross_ccx` (different L3, if the machine has one), `unpinned`.
+- While waiting, threads spin with `pause` and call `sched_yield()` every 1024 spins so `same_cpu`
+  does not stall for a whole time slice.
 
-### ข้อควรระวังเรื่องสภาพแวดล้อม
+### Environment caveats
 
-- การ pin thread ใน WSL เป็นการ pin กับ **vCPU ไม่ใช่ core จริง** และ Hyper-V ย้าย vCPU ไปมาได้
-  ฉะนั้นการเทียบ core เดียวกัน/ต่าง core/ต่าง CCX **ต้องไปทำบน Live USB** ไม่งั้นผลเชื่อไม่ได้
-- ปรับความถี่ CPU จากใน WSL ไม่ได้ ให้ตั้ง power plan ของ Windows เป็น **Best performance** และเสียบสายชาร์จไว้
-- p99.9 จะมี noise จาก Windows ปนมา ใช้ตอนพัฒนาได้ แต่**อย่าเอาไปเป็นตัวเลขสุดท้าย**
-- `run.sh` พิมพ์คำเตือนเหล่านี้ให้เองเมื่อตรวจเจอว่ารันใน WSL
-- เครื่องที่ใช้พัฒนาคือ Ryzen 7 6800HS (8 cores / 16 threads, **CCX เดียว** L3 16MB)
-  จึงไม่มีผล `cross_ccx` ต้องใช้เครื่อง Zen 2/Zen 3 desktop ที่มีหลาย CCD หรือเครื่อง 2 sockets
+- Pinning a thread in WSL pins it to a **vCPU, not a physical core**, and Hyper-V can move vCPUs.
+  The same-core / cross-core / cross-CCX comparison therefore **must be run from a Live USB**;
+  otherwise the results cannot be trusted.
+- CPU frequency cannot be set from inside WSL. Set the Windows power plan to **Best performance**
+  and keep the charger plugged in.
+- p99.9 includes noise from Windows. It is fine during development but **must not be used as a final number**.
+- `run.sh` prints these warnings itself when it detects WSL.
+- The development machine is a Ryzen 7 6800HS (8 cores / 16 threads, **single CCX**, 16 MB L3),
+  so there is no `cross_ccx` result. That needs a multi-CCD Zen 2/Zen 3 desktop or a 2-socket machine.
 
-### บน Live USB
+### On a Live USB
 
 ```bash
-sudo cpupower frequency-set -g performance   # ถ้ามี
+sudo cpupower frequency-set -g performance   # if available
 make bench-bins && bench/run.sh | tee bench/results/baremetal.csv
 ```
 
-### ผลบน WSL2 (ตัวเลขตอนพัฒนา ไม่ใช่ตัวเลขสุดท้าย)
+### WSL2 results (development numbers, not final)
 
-Ryzen 7 6800HS, WSL2 (ไม่ได้ตรวจ power mode ตอนรัน), CAP=1024, BATCH=32, record 64 byte
-CSV เต็ม: [bench/results/wsl-dev.csv](bench/results/wsl-dev.csv)
-ในตารางนี้ `smt_sibling` กับ `cross_core` แทบไม่ต่างกัน ซึ่งตรงกับที่คาดว่า pin ใน WSL แล้วไม่ได้ core จริง
+Ryzen 7 6800HS, WSL2 (power mode not checked during the run), CAP=1024, BATCH=32, 64-byte records.
+Full CSV: [bench/results/wsl-dev.csv](bench/results/wsl-dev.csv).
+`smt_sibling` and `cross_core` are nearly identical here, as expected if WSL pinning does not map to real cores.
 
-Throughput (M records/s, median 5 รอบ)
+Throughput (M records/s, median of 5 runs)
 
 | variant | same_cpu | smt_sibling | cross_core | unpinned |
 |---|---:|---:|---:|---:|
@@ -230,7 +245,7 @@ Throughput (M records/s, median 5 รอบ)
 | `cached` | 18.2 | 30.2 | 29.8 | 30.9 |
 | `cached128` | 18.1 | 32.6 | 33.1 | 35.5 |
 
-Latency p50 / p99 / p99.9 (ns ถ้าไม่ระบุหน่วย, รวม overhead ของ `clock_gettime` ฝั่งละครั้งไปด้วย)
+Latency p50 / p99 / p99.9 (ns unless a unit is given; includes one `clock_gettime` call on each side)
 
 | variant | same_cpu | smt_sibling | cross_core | unpinned |
 |---|---:|---:|---:|---:|
@@ -241,32 +256,38 @@ Latency p50 / p99 / p99.9 (ns ถ้าไม่ระบุหน่วย, ร
 | `cached` | 579.4 us / 1.7 ms / 2.1 ms | 134 / 1252 / 18.6 us | 139 / 12.8 us / 196.4 us | 136 / 2313 / 30.0 us |
 | `cached128` | 734.2 us / 1.4 ms / 1.5 ms | 134 / 2107 / 35.3 us | 134 / 1835 / 61.1 us | 135 / 5741 / 45.7 us |
 
-Sweep CAP × BATCH ที่ cross_core: [bench/results/wsl-sweep.txt](bench/results/wsl-sweep.txt)
+CAP × BATCH sweep at cross_core: [bench/results/wsl-sweep.txt](bench/results/wsl-sweep.txt)
 
-### อ่านผลยังไง
+### Reading the results
 
-- **lock-free ชนะ mutex ชัดเจน**: throughput 3–4 เท่า, p50 latency ราว 130 ns เทียบกับ 630 ns
-- **`same_cpu` แย่ทุกตัว** (latency ระดับ ms): spin-wait บน CPU เดียวกันต้องรอ `sched_yield`/time slice
-  ให้อีก thread ได้รัน ring buffer แบบ spin เหมาะกับ thread ที่อยู่คนละ CPU เท่านั้น
-- **padding ไม่ได้ช่วยตามตำรา บนเครื่องนี้**: `nopad` (~40M) ชนะ `pad` (~30M) ทุก placement และทุกค่า CAP/BATCH ใน sweep
-  เหตุผลที่น่าจะเป็น: ใน variant ที่ไม่มี cache ทั้งสองฝั่ง*ต้อง*อ่าน index ของอีกฝั่งทุกครั้งอยู่แล้ว
-  นี่คือ true sharing ไม่ใช่ false sharing การแยก `head`/`tail` ไปคนละ line จึงทำให้ต้องย้าย 2 line ต่อการส่งต่อแทนที่จะเป็น 1 line
-  แถม record 64 byte ทำให้ทุก record ต้องย้าย slot line ข้าม core อยู่แล้ว ต้นทุนของ index เลยเป็นส่วนน้อย
-- **cached index ช่วยเฉพาะบาง regime**: ที่ CAP=64, BATCH=1 `cached` 45M และ `cached128` 51M ซึ่งเร็วที่สุดของทั้ง sweep
-  แต่ที่ BATCH=32 consumer อ่าน `tail` แค่ครั้งละ batch อยู่แล้ว cache จึงแทบไม่ได้ลดอะไร
-  และตอน ring เต็ม producer ก็ต้อง refresh `head` บ่อยอยู่ดี
-- **128 vs 64**: `cached128` ดีกว่า `cached` นิดหน่อยในหลายจุด ตรงกับสมมติฐานเรื่อง adjacent-line prefetcher
-  ที่ดึง line เป็นคู่ 128 byte (`head_cache` อยู่ line 2 กับ `head` อยู่ line 3 ซึ่งเป็นคู่เดียวกัน)
-  แต่ความต่างยังอยู่ในระดับ noise ของ WSL
-- **p99.9** ทุกตัวอยู่ที่หลายสิบ µs ถึงหลายร้อย µs นี่คือ noise จาก Windows/Hyper-V ห้ามเอาไปสรุป
+- **Lock-free clearly beats the mutex:** 3–4× the throughput, p50 latency around 130 ns vs 630 ns.
+- **`same_cpu` is bad for every variant** (millisecond latency): spin-waiting on one CPU has to wait
+  for `sched_yield`/the time slice before the other thread runs. A spinning ring buffer only makes
+  sense with the two threads on different CPUs.
+- **Padding does not help as the textbook says, on this machine:** `nopad` (~40M) beats `pad` (~30M)
+  in every placement and at every CAP/BATCH in the sweep. Likely reason: in the non-cached variants
+  each side *must* read the other side's index on every call anyway. That is true sharing, not false
+  sharing, so splitting `head`/`tail` onto separate lines means two lines move per handoff instead of one.
+  On top of that, with 64-byte records every record already moves a slot line across cores, so the
+  index cost is a small share of the total.
+- **The cached index only helps in some regimes:** at CAP=64, BATCH=1, `cached` reaches 45M and
+  `cached128` 51M, the fastest in the whole sweep. At BATCH=32 the consumer already reads `tail`
+  only once per batch, so the cache saves little, and when the ring is full the producer still has
+  to refresh `head` often.
+- **128 vs 64:** `cached128` is slightly better than `cached` in several cells, consistent with the
+  adjacent-line prefetcher hypothesis (lines are fetched in 128-byte pairs, and `head_cache` on line 2
+  and `head` on line 3 form one pair). The difference is still within WSL noise.
+- **p99.9** sits at tens to hundreds of µs for every variant. That is Windows/Hyper-V noise; do not draw conclusions from it.
 
-สิ่งที่ต้องทำต่อบน Live USB: รัน `bench/run.sh` ใหม่ทั้งชุด แล้วใช้ `perf c2c record` ยืนยันว่า line ไหนเด้งจริง
-ก่อนจะสรุปเรื่อง padding/caching ถ้าบน bare metal `nopad` ยังชนะอยู่ ก็แปลว่าสำหรับ record 64 byte
-ควรเก็บ `tail`/`head` ไว้ line เดียวกันแต่แยก field ที่เป็น private (`head_cache`/`tail_cache`) ออกไป
+Next step on a Live USB: rerun the full `bench/run.sh`, then use `perf c2c record` to confirm which
+lines actually bounce before concluding anything about padding/caching. If `nopad` still wins on
+bare metal, then for 64-byte records `tail`/`head` should stay on one line while the private fields
+(`head_cache`/`tail_cache`) are moved off it.
 
-## ข้อจำกัดที่รู้อยู่
+## Known limitations
 
-- ถ้า collector restart มันจะ `shm_unlink` แล้วสร้าง segment ใหม่ แต่ exporter ยังถือ mapping เก่าอยู่
-  ต้อง restart exporter ตาม (shortcut: ถ้าจะใช้จริงให้ใส่ generation counter ใน header แล้วให้ exporter re-attach)
-- exporter `sleep(100µs)` เมื่อ ring ว่าง ประหยัด CPU แลกกับ latency ซึ่งรับได้สำหรับ telemetry
-- SPSC เท่านั้น ถ้าใช้ producer หรือ consumer มากกว่า 1 ตัวจะพังทันที (มีคนเขียน `tail`/`head` หลายคน)
+- When the collector restarts it does `shm_unlink` and creates a new segment, but the exporter keeps
+  its old mapping, so the exporter must be restarted too (shortcut: for real use, add a generation
+  counter to the header and have the exporter re-attach).
+- The exporter sleeps 100 µs when the ring is empty, trading latency for CPU, which is acceptable for telemetry.
+- SPSC only. More than one producer or consumer breaks it immediately (multiple writers of `tail`/`head`).

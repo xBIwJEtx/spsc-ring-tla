@@ -1,4 +1,4 @@
-# Project 1: Lock-free SPSC ring buffer (C + TLA+ + Go)
+# Lock-free SPSC ring buffer
 
 A lock-free single-producer / single-consumer ring buffer in shared memory.
 A C collector (producer) and a Go exporter (consumer) run as separate processes.
